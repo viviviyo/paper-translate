@@ -89,6 +89,26 @@ class T2Checks(unittest.TestCase):
         issues = run_case._check_segment("As shown before [12].", "如前所述。", GLOSSARY)
         self.assertTrue(any("引用" in x for x in issues))
 
+    def test_percentage_points_not_percent(self) -> None:
+        """「12.6 个百分点」忠实译出时不该报数值丢失，也不该被当成 12.6%。"""
+        issues = run_case._check_segment(
+            "It cut unsupported claims by 12.6 percentage points.",
+            "把没有依据的论断减少了 12.6 个百分点。", GLOSSARY)
+        self.assertFalse(any("数值" in x for x in issues), issues)
+
+    def test_percentage_points_still_caught_when_dropped(self) -> None:
+        issues = run_case._check_segment(
+            "It cut unsupported claims by 12.6 percentage points.",
+            "把没有依据的论断减少了很多。", GLOSSARY)
+        self.assertTrue(any("数值丢失" in x for x in issues))
+
+    def test_percent_unit_mismatch_detected(self) -> None:
+        """把百分点写成百分比是要报的：单位变了，结论强度就变了。"""
+        issues = run_case._check_segment(
+            "It cut unsupported claims by 12.6 percentage points.",
+            "把没有依据的论断减少了 12.6%。", GLOSSARY)
+        self.assertTrue(any("数值" in x for x in issues), issues)
+
     def test_negation_loss(self) -> None:
         issues = run_case._check_segment("The effect is not significant.", "效果显著。", GLOSSARY)
         self.assertTrue(any("否定" in x for x in issues))
@@ -182,6 +202,36 @@ class T3Run(unittest.TestCase):
         self.assertIn("output_contract_echo", res)
         for k in ("segments", "sources"):
             self.assertIn(k, res["output_contract_echo"])
+
+
+class T4Mirror(unittest.TestCase):
+    """平台扫的是 /app/outputs 与 /workspace/outputs，交付物必须镜像过去。"""
+
+    def _roots(self):
+        base = Path(tempfile.mkdtemp(prefix="pt_mirror_"))
+        main = base / "app" / "output"
+        alt1 = base / "app" / "outputs"
+        alt2 = base / "workspace" / "outputs"
+        for d in (main, alt1.parent, alt2.parent):
+            d.mkdir(parents=True, exist_ok=True)
+        return main, alt1, alt2
+
+    def test_mirrored_to_other_roots(self) -> None:
+        main, alt1, alt2 = self._roots()
+        main.mkdir(parents=True, exist_ok=True)
+        (main / "result.json").write_text('{"status":"ok"}', encoding="utf-8")
+        done = run_case._mirror(main, ("result.json",), (str(main), str(alt1), str(alt2)))
+        self.assertEqual(len(done), 2)
+        self.assertTrue((alt1 / "result.json").is_file())
+        self.assertEqual((alt2 / "result.json").read_text(encoding="utf-8"), '{"status":"ok"}')
+
+    def test_missing_parent_skipped(self) -> None:
+        main, _, _ = self._roots()
+        main.mkdir(parents=True, exist_ok=True)
+        (main / "result.json").write_text("{}", encoding="utf-8")
+        ghost = main.parent / "nodir" / "deep"
+        self.assertEqual(run_case._mirror(main, ("result.json",), (str(ghost),)), [])
+        self.assertFalse(ghost.exists())
 
 
 if __name__ == "__main__":
