@@ -30,7 +30,11 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-NUM = re.compile(r"\d+(?:[.,]\d+)*\s*(?:%|％|percent)?")
+#: 数值 + 可选单位。「percentage points / 个百分点」必须单独识别：
+#: 它们是百分点，不是百分比，统一归成 % 会把「12.6 个百分点」判成 12.6%，
+#: 于是忠实保留了原文的译文反而被报成「数值丢失」。
+NUM = re.compile(r"\d+(?:[.,]\d+)*(?:\s*(?:percentage\s+points?|个百分点|pp|%|％|percent))?",
+                 re.I)
 CITE = re.compile(r"\[\d+(?:\s*[,\-–]\s*\d+)*\]|\([A-Z][A-Za-z\-]+(?:\s+et\s+al\.?)?,\s*\d{4}\)")
 ACRONYM = re.compile(r"\b[A-Z][A-Z0-9]{2,}s?\b")   # 允许复数：PDF / PDFs
 CAMEL = re.compile(r"\b(?:[A-Z][a-z]+[A-Z][A-Za-z]*|LaTeX|Transformer|BERT|ResNet)\b")
@@ -47,7 +51,12 @@ def n_units(text: str) -> int:
 
 
 def norm_num(tok: str) -> str:
-    return re.sub(r"[,\s％]", "", tok).replace("percent", "%").replace("PERCENT", "%")
+    t = re.sub(r"[,\s]", "", tok or "").lower().replace("％", "%")
+    if re.search(r"(?:percentage\s*points?|个百分点|pp)$", t):
+        return re.sub(r"(?:percentage\s*points?|个百分点|pp)$", "", t) + "pp"
+    if t.endswith("percent"):
+        return t[:-len("percent")] + "%"
+    return t
 
 
 def nums(text: str) -> Counter:
