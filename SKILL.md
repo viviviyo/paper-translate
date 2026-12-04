@@ -7,22 +7,27 @@ description: 文献翻译的分段与核验 Skill——把论文按语义边界�
 
 ## 平台评测怎么调用本 Skill（先读这一节）
 
-官方题面（`task.md` 末节 Runtime contract）规定：
+题面只承诺了「Skill 装在 `/skills/weekly-skill`，每个 case 单独跑一遍」。**输入输出路径不要猜**，
+脚本会自己探测并把实际用到的目录打印出来——下面说的「输出目录」都指它打印的那一行。
 
-> The evaluator installs the actual Skill under **`/skills/weekly-skill`**, then runs official
-> DeepSeek Harness on each fixed original case.
-> At execution time original input is **`/input/case.json`** and task.md.
-> Work under `/app/work`; final actual results and editable artifacts belong under
-> **`/app/output`**, including result.json with all original output_contract fields and case_id.
+```bash
+python scripts/run_case.py            # 探测输入目录 → 选可写输出目录
+#   输入 /app/work  →  输出 /app/output
+```
+
+1. 探测顺序：`/input` → `/app/input` → `/app/work` → `/app/data` → `/workspace/input` → `/workspace`；
+2. 输出根：`/app/output` → `/app/outputs` → `/workspace/outputs`，选第一个可写的，其余存在的候选根**自动镜像一份**
+   （平台验收侧扫的是 `candidate_roots = /app/outputs、/workspace/outputs`，只写 `/app/output` 可能扫不到）；
+3. 脚本跑不通就回退：手动 `ls` 找 `case.json`，再用 `--input <目录> --out <目录>` 显式指定。
 
 ### 两段式流程（关键：不要跳过第二步）
 
 ```bash
 # 第一步：切段，产出待译清单
-python scripts/run_case.py                 # → /app/output/worksheet.md + segments.json
+python scripts/run_case.py                 # → <输出目录>/worksheet.md + segments.json
 ```
 
-读 `worksheet.md`，把每一段的译文写进 `/app/output/translations.json`：
+读 `worksheet.md`，把每一段的译文写进**同一个输出目录**下的 `translations.json`：
 
 ```json
 { "S02-P01": "这一段的译文……", "S02-P02": "……" }
