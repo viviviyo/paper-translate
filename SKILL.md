@@ -98,6 +98,52 @@ python scripts/run_case.py                 # 会自动读到 translations.json �
 - **部分未译**：`status: partial`，`uncertainty` 里点名缺哪些段号。
 - **原文本身有 OCR 错字**：不替原文改错字，如实译出并在该段 `issues` 里标注存疑。
 
+## 最小调用示例（示意输出，非正式案例结果）
+
+输入：`tests/make_sample_pdf.py` 生成的双栏样例 PDF（27 KB，1 页）。
+
+第一遍——只切段，不猜译文：
+
+```bash
+python tests/make_sample_pdf.py          # 生成样例 PDF 到 tests/fixtures/
+python scripts/run_case.py --input <案例目录> --out out/
+```
+
+```text
+✓ status=partial  segment 25  已译 0  问题 0
+```
+
+此时 `out/worksheet.md` 是待译清单，段号与页码一一对应：
+
+```markdown
+## S02-P01  ·  Abstract  ·  p.1
+
+Reading a paper is rarely the hard part; reconstructing what it actually says is. …
+
+**译文**：（待填）
+```
+
+第二遍——把译文写进 `translations.json` 后重跑，才出核验结论：
+
+```bash
+# translations.json: {"S02-P01": "读一篇论文很少是难的那一步；…", "S02-P02": "…"}
+python scripts/run_case.py --input <案例目录> --out out/
+```
+
+```text
+✓ status=partial  segment 25  已译 2  问题 0
+```
+
+`result.json` 的 `stats` 同步反映进度与问题数：
+
+```json
+{ "segments": 25, "translated": 2, "issues": 0 }
+```
+
+**这个示例故意只译两段**：只译两段时 `status` 仍是 `partial`，不会假装"翻完了"——
+题面要的「诚实」在状态字段上，不在措辞上。
+
+
 ## 依赖
 
 ```bash

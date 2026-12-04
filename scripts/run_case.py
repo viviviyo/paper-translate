@@ -352,13 +352,15 @@ def _pick_output(preferred: Path) -> Path:
     return preferred
 
 
-def _mirror(outdir: Path, names: tuple[str, ...]) -> None:
+def _mirror(outdir: Path, names: tuple[str, ...], roots: tuple[str, ...] | None = None) -> list[str]:
     """把交付物镜像到其余候选输出根。
 
     平台验收侧实际扫的根是 /app/outputs 与 /workspace/outputs，不是 /app/output。
     只在父目录已存在时启用，避免 Windows 把 /app 解析成 C:/app 到处乱建目录。
+    返回实际写入的目录列表（便于测试与日志）。
     """
-    for cand in OUTPUT_ROOTS:
+    done: list[str] = []
+    for cand in (roots if roots is not None else OUTPUT_ROOTS):
         d = Path(cand)
         if d == outdir or not d.parent.exists():
             continue
@@ -368,8 +370,10 @@ def _mirror(outdir: Path, names: tuple[str, ...]) -> None:
                 src = outdir / n
                 if src.is_file():
                     (d / n).write_bytes(src.read_bytes())
+            done.append(str(d))
         except OSError:
             continue
+    return done
 
 
 def main(argv=None) -> int:
